@@ -21,14 +21,24 @@ def get_document_request_by_id(
 def get_employee_document_requests(
     db: Session,
     employee_id: int,
+    status: str | None = None,
     skip: int = 0,
     limit: int = 100
 ):
-    return (
+    query = (
         db.query(HRDocumentRequests)
         .filter(
             HRDocumentRequests.employee_id == employee_id
         )
+    )
+
+    if status:
+        query = query.filter(
+            HRDocumentRequests.status == status
+        )
+
+    return (
+        query
         .order_by(HRDocumentRequests.requested_at.desc())
         .offset(skip)
         .limit(limit)
