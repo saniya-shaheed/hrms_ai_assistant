@@ -5,7 +5,7 @@ from google import genai
 from google.genai import types
 from sqlalchemy.orm import Session
 
-from app.ai.tools.definitions import employee_tools, leave_tools
+from app.ai.tools.definitions import employee_tools, leave_tools, document_tools
 from app.ai.tool_dispatcher import execute_tool
 
 load_dotenv()
@@ -26,7 +26,7 @@ class GeminiService:
         self.client = genai.Client(api_key=api_key)
         self.model_name = model_name
 
-        self.tools = employee_tools + leave_tools
+        self.tools = employee_tools + leave_tools + document_tools
 
     def generate_response(
         self,
@@ -54,7 +54,17 @@ class GeminiService:
             model=self.model_name,
             contents=contents,
             config=types.GenerateContentConfig(
-                tools=self.tools
+                tools=self.tools,
+                system_instruction=(
+                    "You are an HR assistant. "
+                    "When a tool returns success=false, do not claim that the requested "
+                    "operation was completed. Clearly explain the error to the user "
+                    "using the error message returned by the tool. "
+                    "If the error indicates insufficient permission, tell the user that "
+                    "they do not have permission to perform that action. "
+                    "Do not expose internal implementation details, exception objects, "
+                    "or backend status codes unless necessary."
+                )
             )
         )
 
@@ -86,6 +96,9 @@ class GeminiService:
                     db=db,
                     current_user=current_user
                 )
+                print("Function name:", function_name)
+                print("Arguments:", args)
+                print("Tool result:", result)
 
                 # Add function result
                 function_response_parts.append(
@@ -111,7 +124,9 @@ class GeminiService:
                     tools=self.tools
                 )
             )
-
+            print("Final Gemini response:", final_response)
+            print("Final response text:", final_response.text)
+            print("Final response candidates:", final_response.candidates)
             return final_response.text or ""
 
         return response.text or ""

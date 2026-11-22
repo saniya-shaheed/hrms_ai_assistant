@@ -147,3 +147,41 @@ leave_tools = [
         ]
     )
 ]
+
+document_tools = [
+    types.Tool(
+        function_declarations=[
+            types.FunctionDeclaration(
+                name="create_document_request",
+                description=(
+                    "Create a new HR document request for the authenticated employee. "
+                    "The employee must provide a supported document type. "
+                    "Purpose is optional. The backend validates the document type, "
+                    "associates the request with the authenticated employee, creates "
+                    "the request, and generates a tracking ID."
+                ),
+                parameters=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={
+                        "document_type_code": types.Schema(
+                            type=types.Type.STRING,
+                            description=(
+                                "The code of HR document being requested, such as "
+                                "EMPLOYMENT_CERTIFICATE for Employment Certificate, SALARY_CERTIFICATE for Salary Certificate, "
+                                "EXPERIENCE_CERTIFICATE for Experience Certificate, or NO_OBJECTION_CERTIFICATE for Relieving Certificate."
+                            )
+                        ),
+                        "purpose": types.Schema(
+                            type=types.Type.STRING,
+                            description=(
+                                "Optional reason or purpose for requesting the document."
+                            )
+                        )
+                    }
+                )
+            )
+        ]
+    )
+]    
+        
+    

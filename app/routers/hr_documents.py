@@ -38,6 +38,7 @@ from app.schema.hr_document_requests import (
     HRDocumentRequestUpdate,
     HRDocumentRequestOut
 )
+from app.services.hr_document_service import create_document_request
 
 
 document_types_router = APIRouter(
@@ -83,77 +84,91 @@ def list_document_types(
     response_model=HRDocumentRequestOut,
     status_code=status.HTTP_201_CREATED
 )
-def create_document_request(
+def create_document_request_helper(
     request_data: HRDocumentRequestCreate,
     current_user=Depends(
         require_permission("document.request")
     ),
     db: Session = Depends(get_db)
 ):
-
-    # Identify the employee from the authenticated user.
-    employee_id = current_user.employee_id
-
-    employee = get_employee_by_id(
-        db,
-        employee_id
-    )
-
-    if employee is None or not employee.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Employee profile is inactive or unavailable"
+    return create_document_request(
+            db=db,
+            current_user=current_user,
+            document_type_code=request_data.document_type_code,
+            purpose=request_data.purpose
         )
+# def create_document_request(
+#     request_data: HRDocumentRequestCreate,
+#     current_user=Depends(
+#         require_permission("document.request")
+#     ),
+#     db: Session = Depends(get_db)
+# ):
 
-    # Find the requested document type.
-    document_type = get_document_type_by_code(
-        db,
-        request_data.document_type_code
-    )
+#     # Identify the employee from the authenticated user.
+#     employee_id = current_user.employee_id
 
-    if document_type is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document type not found"
-        )
+#     employee = get_employee_by_id(
+#         db,
+#         employee_id
+#     )
 
-    if not document_type.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This document type is inactive"
-        )
+#     if employee is None or not employee.is_active:
+#         raise HTTPException(
+#             status_code=status.HTTP_403_FORBIDDEN,
+#             detail="Employee profile is inactive or unavailable"
+#         )
 
-    # Determine initial status.
-    if document_type.requires_hr_approval:
-        initial_status = "Pending"
-        history_comments = "Document request submitted; HR approval required."
-    else:
-        initial_status = "Processing"
-        history_comments = (
-            "Document request submitted; HR approval is not required. "
-            "Awaiting document fulfilment."
-        )
+#     # Find the requested document type.
+#     document_type = get_document_type_by_code(
+#         db,
+#         request_data.document_type_code
+#     )
 
-    request_record = {
-        "employee_id": employee_id,
-        "document_type_code": request_data.document_type_code,
-        "purpose": request_data.purpose,
-        "status": initial_status
-    }
+#     if document_type is None:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND,
+#             detail="Document type not found"
+#         )
 
-    try:
-        return create_document_request_with_history(
-            db,
-            request_record,
-            current_user.user_id,
-            history_comments
-        )
+#     if not document_type.is_active:
+#         raise HTTPException(
+#             status_code=status.HTTP_400_BAD_REQUEST,
+#             detail="This document type is inactive"
+#         )
 
-    except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Document request conflicts with existing records"
-        )
+#     # Determine initial status.
+#     if document_type.requires_hr_approval:
+#         initial_status = "Pending"
+#         history_comments = "Document request submitted; HR approval required."
+#     else:
+#         initial_status = "Processing"
+#         history_comments = (
+#             "Document request submitted; HR approval is not required. "
+#             "Awaiting document fulfilment."
+#         )
+
+#     request_record = {
+#         "employee_id": employee_id,
+#         "document_type_code": request_data.document_type_code,
+#         "purpose": request_data.purpose,
+#         "status": initial_status
+#     }
+
+#     try:
+#         return create_document_request_with_history(
+#             db,
+#             request_record,
+#             current_user.user_id,
+#             history_comments
+#         )
+
+#     except IntegrityError:
+#         raise HTTPException(
+#             status_code=status.HTTP_409_CONFLICT,
+#             detail="Document request conflicts with existing records"
+#         )
+
 
 
 # --------------------------------------------------
