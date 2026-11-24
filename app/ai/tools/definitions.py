@@ -179,6 +179,33 @@ document_tools = [
                         )
                     }
                 )
+            ),
+            types.FunctionDeclaration(
+                name="get_my_document_requests",
+                description=(
+                    "Retrieve document requests belonging only to the authenticated employee. "
+                    "Use this when the employee asks about their HR document requests."
+                ),
+                parameters=types.Schema(
+                    type="OBJECT",
+                    properties={
+                        "status": types.Schema(
+                            type="STRING",
+                            description=(
+                                "Optional status filter such as Pending, Processing, "
+                                "Completed, or Rejected."
+                            )
+                        ),
+                        "page": types.Schema(
+                            type="INTEGER",
+                            description="Optional page number. Starts from 1."
+                        ),
+                        "limit": types.Schema(
+                            type="INTEGER",
+                            description="Optional number of requests to return per page."
+                        )
+                    }
+                )
             )
         ]
     )

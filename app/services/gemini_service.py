@@ -89,13 +89,14 @@ class GeminiService:
                 function_name = function_call.name
                 args = function_call.args or {}
 
-                # Execute the requested backend tool
+                # Execute backend tool
                 result = execute_tool(
                     function_name=function_name,
                     args=args,
                     db=db,
                     current_user=current_user
                 )
+
                 print("Function name:", function_name)
                 print("Arguments:", args)
                 print("Tool result:", result)
@@ -108,7 +109,7 @@ class GeminiService:
                     )
                 )
 
-            # Add all function results in a single user turn
+            # Add tool results
             contents.append(
                 types.Content(
                     role="user",
@@ -116,17 +117,29 @@ class GeminiService:
                 )
             )
 
-            # Ask Gemini to generate the final response
+            # Ask Gemini to generate the final natural-language answer
             final_response = self.client.models.generate_content(
                 model=self.model_name,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    tools=self.tools
+                    tools=self.tools,
+                    system_instruction=(
+                        "You are an HR assistant. "
+                        "When a tool returns success=false, do not claim that the requested "
+                        "operation was completed. Clearly explain the error to the user "
+                        "using the error message returned by the tool. "
+                        "If the error indicates insufficient permission, tell the user that "
+                        "they do not have permission to perform that action. "
+                        "Do not expose internal implementation details, exception objects, "
+                        "or backend status codes unless necessary."
+                    )
                 )
             )
+
             print("Final Gemini response:", final_response)
             print("Final response text:", final_response.text)
             print("Final response candidates:", final_response.candidates)
+
             return final_response.text or ""
 
         return response.text or ""

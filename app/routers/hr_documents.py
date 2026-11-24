@@ -183,6 +183,7 @@ def create_document_request_helper(
 def get_my_document_requests(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
+    status: str | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100)
 ):
@@ -190,6 +191,7 @@ def get_my_document_requests(
     return get_employee_document_requests(
         db,
         current_user.employee_id,
+        status=status,
         skip=skip,
         limit=limit
     )

@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.crud.employees import get_employee_by_id
-from app.crud.hr_document_requests import create_document_request_with_history
+from app.crud.hr_document_requests import create_document_request_with_history, get_employee_document_requests
 from app.crud.hr_document_types import get_document_type_by_code
 from app.crud.users import get_user_permissions
 from app.schema.hr_document_requests import HRDocumentRequestCreate
@@ -22,14 +22,15 @@ def check_document_request_permission(
         permission.permission_code
         for permission in permissions
     }
-    print("got permission for doc request")
 
-    if "document.request" in permission_codes:
-        pass
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="You do not have permission to submit a document request."
-    )
+    if "document.request" not in permission_codes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to submit a document request."
+        )
+
+    print("got permission for doc request")
+    return True
 
 def create_document_request(
     db: Session,
@@ -131,3 +132,74 @@ def create_document_request_from_ai(
             else None
         )
     }
+
+def get_my_document_requests_tool(
+    db: Session,
+    current_user,
+    status: str | None = None,
+    page: int = 1,
+    limit: int = 10
+):
+    try:
+        if page is None:
+            page = 1
+
+        if limit is None:
+            limit = 10
+
+        if page < 1:
+            return {
+                "success": False,
+                "message": "Page number must be 1 or greater."
+            }
+
+        if limit < 1 or limit > 100:
+            return {
+                "success": False,
+                "message": "Limit must be between 1 and 100."
+            }
+
+        skip = (page - 1) * limit
+
+        requests = get_employee_document_requests(
+            db=db,
+            employee_id=current_user.employee_id,
+            status=status,
+            skip=skip,
+            limit=limit
+        )
+
+        return {
+            "success": True,
+            "page": page,
+            "limit": limit,
+            "count": len(requests),
+            "requests": [
+                {
+                    "request_id": request.document_request_id,
+                    "document_type_code": request.document_type_code,
+                    "purpose": request.purpose,
+                    "status": request.status,
+                    "requested_at": (
+                        request.requested_at.isoformat()
+                        if request.requested_at
+                        else None
+                    ),
+                    "processed_at": (
+                        request.processed_at.isoformat()
+                        if request.processed_at
+                        else None
+                    )
+                }
+                for request in requests
+            ]
+        }
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+
+        return {
+            "success": False,
+            "message": f"Unable to retrieve document requests: {str(e)}"
+        }
