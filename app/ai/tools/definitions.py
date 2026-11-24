@@ -206,6 +206,24 @@ document_tools = [
                         )
                     }
                 )
+            ),
+            types.FunctionDeclaration(
+                name="get_document_request_status",
+                description=(
+                    "Check the status and details of an HR document request belonging "
+                    "to the authenticated employee. HR users with document processing "
+                    "permission may also access authorized requests."
+                ),
+                parameters=types.Schema(
+                    type="OBJECT",
+                    properties={
+                        "document_request_id": types.Schema(
+                            type="INTEGER",
+                            description="The document request ID."
+                        )
+                    },
+                    required=["document_request_id"]
+                )
             )
         ]
     )

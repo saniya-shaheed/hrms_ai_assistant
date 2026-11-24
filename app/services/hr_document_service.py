@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.crud.employees import get_employee_by_id
-from app.crud.hr_document_requests import create_document_request_with_history, get_employee_document_requests
+from app.crud.hr_document_requests import create_document_request_with_history, get_employee_document_requests, get_document_request_by_id
 from app.crud.hr_document_types import get_document_type_by_code
 from app.crud.users import get_user_permissions
 from app.schema.hr_document_requests import HRDocumentRequestCreate
@@ -203,3 +203,93 @@ def get_my_document_requests_tool(
             "success": False,
             "message": f"Unable to retrieve document requests: {str(e)}"
         }
+
+
+def get_document_request_details_service(
+    document_request_id: int,
+    current_user,
+    db: Session
+):
+    request = get_document_request_by_id(
+        db=db,
+        document_request_id=document_request_id
+    )
+
+    if request is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document request not found"
+        )
+
+    # Employee can view their own request.
+    if current_user.employee_id == request.employee_id:
+        return request
+
+    # HR users with document.process permission
+    # can view authorized requests.
+    permissions = get_user_permissions(
+        db,
+        current_user.user_id
+    )
+
+    permission_codes = {
+        permission.permission_code
+        for permission in permissions
+    }
+
+    if "document.process" in permission_codes:
+        return request
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have permission to view this document request"
+    )
+
+def get_document_request_status_tool(
+    db: Session,
+    current_user,
+    document_request_id: int
+):
+    try:
+        request = get_document_request_details_service(
+            document_request_id=document_request_id,
+            current_user=current_user,
+            db=db
+        )
+
+        return {
+            "success": True,
+            "request_id": request.document_request_id,
+            "document_type": request.document_type_code,
+            "status": request.status,
+            "purpose": request.purpose,
+            "requested_at": (
+                request.requested_at.isoformat()
+                if request.requested_at
+                else None
+            ),
+            "processed_at": (
+                request.processed_at.isoformat()
+                if request.processed_at
+                else None
+            ),
+            "remarks": request.remarks,
+            "document_reference": request.document_reference
+        }
+
+    except HTTPException as e:
+        return {
+            "success": False,
+            "status_code": e.status_code,
+            "message": e.detail
+        }
+
+    except Exception as e:
+        print(
+            f"GET DOCUMENT REQUEST STATUS ERROR: {repr(e)}"
+        )
+
+        return {
+            "success": False,
+            "message": "Unable to retrieve the document request."
+        }    

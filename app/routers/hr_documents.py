@@ -38,7 +38,7 @@ from app.schema.hr_document_requests import (
     HRDocumentRequestUpdate,
     HRDocumentRequestOut
 )
-from app.services.hr_document_service import create_document_request
+from app.services.hr_document_service import create_document_request, get_document_request_details_service
 
 
 document_types_router = APIRouter(
@@ -207,44 +207,53 @@ def get_my_document_requests(
     response_model=HRDocumentRequestOut
 )
 def get_document_request_details(
-    request_id: int,
+    document_request_id: int,
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-
-    request = get_document_request_by_id(
-        db,
-        request_id
+    details = get_document_request_details_service(
+        document_request_id,
+        current_user,
+        db
     )
+    return details
+    
 
-    if request is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document request not found"
-        )
 
-    # Owner can view their own request.
-    if current_user.employee_id == request.employee_id:
-        return request
+    # request = get_document_request_by_id(
+    #     db,
+    #     request_id
+    # )
 
-    # Check whether the user is an authorised HR processor.
-    permissions = get_user_permissions(
-        db,
-        current_user.user_id
-    )
+    # if request is None:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_404_NOT_FOUND,
+    #         detail="Document request not found"
+    #     )
 
-    permission_codes = {
-        permission.permission_code
-        for permission in permissions
-    }
+    # # Owner can view their own request.
+    # if current_user.employee_id == request.employee_id:
+    #     return request
 
-    if "document.process" in permission_codes:
-        return request
+    # # Check whether the user is an authorised HR processor.
+    # permissions = get_user_permissions(
+    #     db,
+    #     current_user.user_id
+    # )
 
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="You do not have permission to view this document request"
-    )
+    # permission_codes = {
+    #     permission.permission_code
+    #     for permission in permissions
+    # }
+
+    # if "document.process" in permission_codes:
+    #     return request
+
+    # raise HTTPException(
+    #     status_code=status.HTTP_403_FORBIDDEN,
+    #     detail="You do not have permission to view this document request"
+    # )
+
 
 
 # --------------------------------------------------

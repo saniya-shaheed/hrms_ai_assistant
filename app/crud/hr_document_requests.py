@@ -7,12 +7,12 @@ from app.models.hr_document_request_history import HRDocumentRequestHistory
 
 def get_document_request_by_id(
     db: Session,
-    request_id: int
+    document_request_id: int
 ):
     return (
         db.query(HRDocumentRequests)
         .filter(
-            HRDocumentRequests.document_request_id == request_id
+            HRDocumentRequests.document_request_id == document_request_id
         )
         .first()
     )
