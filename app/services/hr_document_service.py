@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.crud.employees import get_employee_by_id
-from app.crud.hr_document_requests import create_document_request_with_history, get_employee_document_requests, get_document_request_by_id
+from app.crud.hr_document_requests import create_document_request_with_history, get_employee_document_requests, get_document_request_by_id , update_document_request_with_history
 from app.crud.hr_document_types import get_document_type_by_code
 from app.crud.users import get_user_permissions
 from app.schema.hr_document_requests import HRDocumentRequestCreate
@@ -292,4 +292,188 @@ def get_document_request_status_tool(
         return {
             "success": False,
             "message": "Unable to retrieve the document request."
-        }    
+        }
+
+def check_document_process_permission(
+    db: Session,
+    current_user
+):
+    permissions = get_user_permissions(
+        db,
+        current_user.user_id
+    )
+
+    permission_codes = {
+        permission.permission_code
+        for permission in permissions
+    }
+
+    print("User permissions:", permission_codes)
+
+    if "document.process" not in permission_codes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to process document requests."
+        )
+
+    print("got permission for document processing")
+    return True
+
+def process_document_request_from_ai(
+    db: Session,
+    current_user,
+    request_id: int,
+    new_status: str,
+    remarks: str | None = None,
+    document_reference: str | None = None
+):
+    # --------------------------------------------------
+    # 1. Check permission
+    # --------------------------------------------------
+    print("========== PROCESS DOCUMENT REQUEST ==========")
+    print("current_user.user_id:", current_user.user_id)
+    print("current_user.employee_id:", current_user.employee_id)
+    print("request_id:", request_id)
+    print("new_status:", new_status)
+    print("remarks:", remarks)
+    print("document_reference:", document_reference)
+    
+    check_document_process_permission(
+        db=db,
+        current_user=current_user
+    )
+
+    # --------------------------------------------------
+    # 2. Get document request
+    # --------------------------------------------------
+    request = get_document_request_by_id(
+        db,
+        request_id
+    )
+
+    print("Document request found:", request is not None)
+
+    if request:
+        print("Current request status:", request.status)
+        print("Employee ID:", request.employee_id)
+        print("Document type:", request.document_type_code)
+
+    if request is None:
+        return {
+            "success": False,
+            "message": "Document request not found."
+        }
+
+    # --------------------------------------------------
+    # 3. Check processor employee profile
+    # --------------------------------------------------
+    if current_user.employee_id is None:
+        return {
+            "success": False,
+            "message": "Processing user is not linked to an employee."
+        }
+
+    processor = get_employee_by_id(
+        db,
+        current_user.employee_id
+    )
+
+    if processor is None or not processor.is_active:
+        return {
+            "success": False,
+            "message": (
+                "HR processor employee profile is inactive or unavailable."
+            )
+        }
+
+    # --------------------------------------------------
+    # 4. Validate status transition
+    # --------------------------------------------------
+    allowed_transitions = {
+        "Pending": {
+            "Processing",
+            "Rejected"
+        },
+        "Processing": {
+            "Processing",
+            "Completed",
+            "Rejected"
+        },
+        "Completed": set(),
+        "Rejected": set()
+    }
+
+    allowed_statuses = allowed_transitions.get(
+        request.status,
+        set()
+    )
+
+    if new_status not in allowed_statuses:
+        return {
+            "success": False,
+            "message": (
+                f"Cannot change document request status "
+                f"from {request.status} to {new_status}."
+            )
+        }
+    print("Requested new status:", new_status)
+    print("Allowed statuses:", allowed_statuses)
+    # --------------------------------------------------
+    # 5. Prepare update data
+    # --------------------------------------------------
+    update_data = {
+        "status": new_status
+    }
+
+    if remarks is not None:
+        update_data["remarks"] = remarks
+
+    if document_reference is not None:
+        update_data["document_reference"] = document_reference
+
+    # --------------------------------------------------
+    # 6. Update request + history
+    # --------------------------------------------------
+    try:
+        updated_request = update_document_request_with_history(
+            db=db,
+            request=request,
+            update_data=update_data,
+            actor_user_id=current_user.user_id,
+            actor_employee_id=current_user.employee_id
+        )
+
+        return {
+            "success": True,
+            "message": "Document request processed successfully.",
+            "request_id": updated_request.document_request_id,
+            "document_type_code": updated_request.document_type_code,
+            "status": updated_request.status,
+            "remarks": updated_request.remarks,
+            "document_reference": updated_request.document_reference,
+            "processed_at": (
+                updated_request.processed_at.isoformat()
+                if updated_request.processed_at
+                else None
+            )
+        }
+
+    except IntegrityError:
+        return {
+            "success": False,
+            "message": (
+                "Document request processing conflicts "
+                "with existing records."
+            )
+        }
+
+    except Exception as e:
+        db.rollback()
+
+        import traceback
+        traceback.print_exc()
+
+        return {
+            "success": False,
+            "message": f"Unable to process the document request: {str(e)}"
+        }  

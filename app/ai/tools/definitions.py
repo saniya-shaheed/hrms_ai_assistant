@@ -224,6 +224,46 @@ document_tools = [
                     },
                     required=["document_request_id"]
                 )
+            ),
+            types.FunctionDeclaration(
+                name="process_document_request",
+                description=(
+                    "Process an HR document request. This tool is restricted to "
+                    "authorized users with document processing permission. "
+                    "The request can be moved between allowed statuses. "
+                    "Pending requests can be moved to Processing or Rejected. "
+                    "Processing requests can be moved to Processing, Completed, or Rejected. "
+                    "Completed and Rejected requests cannot be processed further."
+                ),
+                parameters=types.Schema(
+                    type="OBJECT",
+                    properties={
+                        "request_id": types.Schema(
+                            type="INTEGER",
+                            description="The document request ID to process."
+                        ),
+                        "status": types.Schema(
+                            type="STRING",
+                            description=(
+                                "New status for the document request. "
+                                "Allowed values are Processing, Completed, or Rejected."
+                            )
+                        ),
+                        "remarks": types.Schema(
+                            type="STRING",
+                            description=(
+                                "Optional remarks about the processing action."
+                            )
+                        ),
+                        "document_reference": types.Schema(
+                            type="STRING",
+                            description=(
+                                "Optional reference to the generated or issued document."
+                            )
+                        )
+                    },
+                    required=["request_id", "status"]
+                )
             )
         ]
     )

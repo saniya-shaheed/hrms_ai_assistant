@@ -2,7 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.services.employee_service import get_my_employee_details
-from app.services.hr_document_service import create_document_request_from_ai, get_my_document_requests_tool, get_document_request_status_tool
+from app.services.hr_document_service import create_document_request_from_ai, get_my_document_requests_tool, get_document_request_status_tool, process_document_request_from_ai
 from app.services.leave_approval_service import decide_leave_request_from_ai
 from app.services.leave_service import get_my_leave_balance
 from app.services.leave_request_service import (
@@ -83,11 +83,24 @@ def execute_tool(
             )
 
         elif function_name == "get_document_request_status":
-                    result = get_document_request_status_tool(
-                        document_request_id=args.get("document_request_id"),
-                        current_user=current_user,
-                        db=db
-                    )
+            result = get_document_request_status_tool(
+                document_request_id=args.get("document_request_id"),
+                current_user=current_user,
+                db=db
+            )
+
+        elif function_name == "process_document_request":
+            result = process_document_request_from_ai(
+                db=db,
+                current_user=current_user,
+                request_id=args.get("request_id"),
+                new_status=args.get("status"),
+                remarks=args.get("remarks"),
+                document_reference=args.get("document_reference")
+            )
+
+            print("Result from tool dispatcher:", result)
+
                     
 
         else:
