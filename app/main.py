@@ -13,6 +13,7 @@ from app.routers.hr_documents import document_types_router, document_requests_ro
 from app.routers import timesheets
 from app.routers import conversations
 from app.routers import chat
+from app.routers.hr_policies import hr_policies_router
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI() 
@@ -65,6 +66,7 @@ app.include_router(decision_router)
 # app.include_router(timesheets.router)
 app.include_router(conversations.router)
 app.include_router(chat.router)
+app.include_router(hr_policies_router)
 
 
 
