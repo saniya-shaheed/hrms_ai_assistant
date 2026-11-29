@@ -14,5 +14,6 @@ pgvector
 argon2-cffi 
 PyJWT
 google-genai
-
+pypdf
+python-multipart
 

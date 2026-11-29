@@ -31,7 +31,7 @@ def create_hr_policy_chunk(
     return chunk
 
 
-def get_hr_policy_chunk(
+def get_hr_policy_chunk_by_id(
     db: Session,
     policy_chunk_id: int
 ):
@@ -44,7 +44,7 @@ def get_hr_policy_chunk(
     )
 
 
-def get_hr_policy_chunks(
+def get_hr_policy_chunk_by_version(
     db: Session,
     policy_version_id: int | None = None
 ):

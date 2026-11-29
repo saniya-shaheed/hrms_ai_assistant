@@ -12,7 +12,11 @@ class HRPolicyChunksBase(BaseModel):
 
 
 class HRPolicyChunksCreate(HRPolicyChunksBase):
-    pass
+    embedding_model: str | None = None
+    embedding_dimension: int | None = None
+    embedding: list[float] | None = None
+    search_vector: str | None = None
+
 
 
 class HRPolicyChunksUpdate(BaseModel):

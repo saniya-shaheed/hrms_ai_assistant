@@ -10,22 +10,14 @@ from app.schema.hr_policy_versions import (
 def create_hr_policy_version(
     db: Session,
     policy_id: int,
-    version_data: dict,
-    current_user: int
+    version_data,
+    current_user
 ):
     try:
         policy_version = HRPolicyVersions(
             policy_id=policy_id,
-            version_number=version_data.version_number,
-            version_label=version_data.version_label,
-            status=version_data.status,
-            effective_from=version_data.effective_from,
-            effective_to=version_data.effective_to,
-            submitted_at=version_data.submitted_at,
-            source_file_name=version_data.source_file_name,
-            source_reference=version_data.source_reference,
-            change_summary=version_data.change_summary,
-            created_by_user_id=current_user.user_id
+            created_by_user_id=current_user.user_id,
+            **version_data.model_dump()            
         )
 
         db.add(policy_version)
@@ -38,7 +30,7 @@ def create_hr_policy_version(
         raise e
 
 
-def get_hr_policy_version(
+def get_hr_policy_version_by_id(
     db: Session,
     policy_version_id: int
 ):

@@ -1,75 +1,74 @@
 from pathlib import Path
 import re
+from app.database import Session
 
 from app.models.hr_policy_chunks import HRPolicyChunks
 
+from pypdf import PdfReader
+
 
 def extract_policy_text(file_path: str):
-    """
-    Read and extract text from a policy text file.
-    """
+    reader = PdfReader(file_path)
 
-    path = Path(file_path)
+    extracted_pages = []
 
-    if not path.exists():
-        raise FileNotFoundError(
-            f"Policy file not found: {file_path}"
-        )
+    for page_number, page in enumerate(reader.pages, start=1):
+        page_text = page.extract_text() or ""
 
-    text = path.read_text(encoding="utf-8")
+        if page_text.strip():
+            extracted_pages.append({
+                "page_number": page_number,
+                "text": page_text
+            })
 
-    # Remove unnecessary blank spaces
-    text = re.sub(r'\n{3,}', '\n\n', text)
-
-    return text.strip()
+    return extracted_pages
 
 def split_policy_into_chunks(
-    text: str,
+    pages: list[dict],
     policy_version_id: int
 ):
-    """
-    Split policy text into meaningful sections.
-    """
-
     chunks = []
-
-    # Split content based on numbered section headings
-    sections = re.split(
-        r'\n(?=\d+\.\s+)',
-        text
-    )
-
     chunk_number = 1
 
-    for section in sections:
+    for page in pages:
+        page_text = page["text"].strip()
 
-        section = section.strip()
-
-        if not section:
+        if not page_text:
             continue
 
-        lines = section.split("\n", 1)
+        sections = re.split(
+            r'\n(?=\d+\.\s+)',
+            page_text
+        )
 
-        if len(lines) == 2:
-            heading = lines[0].strip()
-            content = lines[1].strip()
-        else:
-            heading = "General"
-            content = section
+        for section in sections:
+            section = section.strip()
 
-        if not content:
-            continue
+            if not section:
+                continue
 
-        chunks.append({
-            "policy_version_id": policy_version_id,
-            "chunk_number": chunk_number,
-            "section_heading": heading,
-            "chunk_text": content,
-            "page_number": None,
-            "source_reference": None
-        })
+            lines = section.split("\n", 1)
 
-        chunk_number += 1
+            if len(lines) == 2:
+                heading = lines[0].strip()
+                content = lines[1].strip()
+            else:
+                heading = "General"
+                content = section
+
+            if not content:
+                continue
+
+            chunks.append({
+                "policy_version_id": policy_version_id,
+                "chunk_number": chunk_number,
+                "section_heading": heading,
+                "chunk_text": content,
+                "page_number": page["page_number"],
+                "source_reference": None
+            })
+
+            chunk_number += 1
 
     return chunks
 
@@ -99,3 +98,4 @@ def store_policy_chunks(
         db.refresh(db_chunk)
 
     return db_chunks
+
