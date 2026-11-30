@@ -1,10 +1,12 @@
 from pathlib import Path
 import re
+from app.crud.hr_policies import search_hr_policy
 from app.database import Session
 
 from app.models.hr_policy_chunks import HRPolicyChunks
 
 from pypdf import PdfReader
+
 
 
 def extract_policy_text(file_path: str):
@@ -75,11 +77,17 @@ def split_policy_into_chunks(
 
 def store_policy_chunks(
     db: Session,
-    chunks: list[dict]
+    chunks: list[dict],
+    gemini_service
 ):
     db_chunks = []
 
     for chunk in chunks:
+
+        embedding = gemini_service.generate_embedding(
+            chunk["chunk_text"]
+        )
+
         db_chunk = HRPolicyChunks(
             policy_version_id=chunk["policy_version_id"],
             chunk_number=chunk["chunk_number"],
@@ -87,6 +95,9 @@ def store_policy_chunks(
             chunk_text=chunk["chunk_text"],
             page_number=chunk.get("page_number"),
             source_reference=chunk.get("source_reference"),
+            embedding_model=gemini_service.embedding_model,
+            embedding_dimension=len(embedding),
+            embedding=embedding
         )
 
         db.add(db_chunk)
@@ -98,4 +109,32 @@ def store_policy_chunks(
         db.refresh(db_chunk)
 
     return db_chunks
+
+def search_hr_policy_tool(
+    query: str,
+    current_user,
+    db: Session,
+    embedding_function,
+    policy_category: str | None = None
+):
+    if not query or not query.strip():
+        return {
+            "success": False,
+            "error": "Search query cannot be empty."
+        }
+
+    query_embedding = embedding_function(query.strip())
+
+    results = search_hr_policy(
+        db=db,
+        query_embedding=query_embedding,
+        policy_category=policy_category,
+        top_k=5
+    )
+
+    return {
+        "success": True,
+        "query": query,
+        "results": results
+    }
 

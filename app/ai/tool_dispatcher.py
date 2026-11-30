@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.services.employee_service import get_my_employee_details
 from app.services.hr_document_service import create_document_request_from_ai, get_my_document_requests_tool, get_document_request_status_tool, process_document_request_from_ai
+from app.services.hr_policies_service import search_hr_policy_tool
 from app.services.leave_approval_service import decide_leave_request_from_ai
 from app.services.leave_service import get_my_leave_balance
 from app.services.leave_request_service import (
@@ -15,7 +16,8 @@ def execute_tool(
     function_name: str,
     args: dict,
     db: Session,
-    current_user
+    current_user,
+    embedding_function=None
 ):
 
     try:
@@ -100,6 +102,15 @@ def execute_tool(
             )
 
             print("Result from tool dispatcher:", result)
+
+        elif function_name == "search_hr_policy":
+            result = search_hr_policy_tool(
+                query=args.get("query"),
+                policy_category=args.get("policy_category"),
+                current_user=current_user,
+                db=db,
+                embedding_function=embedding_function
+            )
 
                     
 

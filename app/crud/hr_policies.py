@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 
 from app.models.hr_policies import HRPolicies
+from app.models.hr_policy_chunks import HRPolicyChunks
+from app.models.hr_policy_versions import HRPolicyVersions
 from app.schema.hr_policies import (
     HRPoliciesCreate,
     HRPoliciesUpdate
@@ -74,5 +76,71 @@ def update_hr_policy(
     db.refresh(policy)
 
     return policy
+
+def search_hr_policy(
+    db: Session,
+    query_embedding: list[float],
+    policy_category: str | None = None,
+    top_k: int = 5
+):
+    distance = HRPolicyChunks.embedding.cosine_distance(
+        query_embedding
+    )
+
+    query = (
+        db.query(
+            HRPolicyChunks,
+            HRPolicyVersions,
+            HRPolicies,
+            distance.label("distance")
+        )
+        .join(
+            HRPolicyVersions,
+            HRPolicyChunks.policy_version_id
+            == HRPolicyVersions.policy_version_id
+        )
+        .join(
+            HRPolicies,
+            HRPolicyVersions.policy_id
+            == HRPolicies.policy_id
+        )
+        .filter(
+            HRPolicyVersions.status.in_(["approved", "published"]),
+            HRPolicyChunks.embedding.isnot(None)
+        )
+    )
+
+    if policy_category:
+        query = query.filter(
+            HRPolicyVersions.policy.has(
+                policy_category=policy_category
+            )
+        )
+
+    results = (
+        query
+        .order_by(distance)
+        .limit(top_k)
+        .all()
+    )
+
+    return [
+        {
+            "policy_chunk_id": chunk.policy_chunk_id,
+            "policy_version_id": version.policy_version_id,
+            "policy_title": policy.policy_title,
+            "version_number": version.version_number,
+            "policy_status": version.status,
+            "section_heading": chunk.section_heading,
+            "chunk_text": chunk.chunk_text,
+            "page_number": chunk.page_number,
+            "similarity": (
+                round(1 - distance_value, 4)
+                if distance_value is not None
+                else None
+            )
+        }
+        for chunk, version, policy, distance_value in results
+    ]
 
 

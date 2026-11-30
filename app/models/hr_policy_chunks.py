@@ -1,7 +1,8 @@
 from sqlalchemy import Column, ForeignKey, Integer, String, BigInteger, Text, SmallInteger, DateTime, func
 from sqlalchemy.orm import relationship
 from app.database import Base
-from sqlalchemy.dialects.postgresql import ARRAY, FLOAT, TSVECTOR
+from sqlalchemy.dialects.postgresql import TSVECTOR
+from pgvector.sqlalchemy import Vector
 
 class HRPolicyChunks(Base):
     __tablename__ = "hr_policy_chunks"
@@ -15,7 +16,7 @@ class HRPolicyChunks(Base):
     source_reference = Column(Text)
     embedding_model = Column(String(100), nullable=False, default="gemini-embedding-001")
     embedding_dimension = Column(SmallInteger, nullable=False, default=3072)
-    embedding = Column(ARRAY(FLOAT),nullable=True)
+    embedding = Column(Vector(3072), nullable=True)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
     search_vector = Column(TSVECTOR)

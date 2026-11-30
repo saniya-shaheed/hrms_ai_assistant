@@ -5,7 +5,7 @@ from google import genai
 from google.genai import types
 from sqlalchemy.orm import Session
 
-from app.ai.tools.definitions import employee_tools, leave_tools, document_tools
+from app.ai.tools.definitions import employee_tools, leave_tools, document_tools, hr_policy_tools
 from app.ai.tool_dispatcher import execute_tool
 
 load_dotenv()
@@ -23,10 +23,17 @@ class GeminiService:
         if not model_name:
             raise ValueError("GEMINI_MODEL is not configured")
 
+        self.embedding_model = os.getenv("EMBEDDING_MODEL")
+
+        if not self.embedding_model:
+            raise ValueError(
+                "EMBEDDING_MODEL is not configured"
+            )
+
         self.client = genai.Client(api_key=api_key)
         self.model_name = model_name
 
-        self.tools = employee_tools + leave_tools + document_tools
+        self.tools = employee_tools + leave_tools + document_tools + hr_policy_tools
 
     def generate_response(
         self,
@@ -64,6 +71,13 @@ class GeminiService:
                     "they do not have permission to perform that action. "
                     "Do not expose internal implementation details, exception objects, "
                     "or backend status codes unless necessary."
+                    "For HR policy questions, base your answers strictly on "
+                    "the retrieved policy chunks. Do not invent policy rules, "
+                    "notice periods, eligibility requirements, or approval conditions. "
+                    "If the retrieved information does not answer the question, "
+                    "clearly state that the policy information is unavailable. "
+                    "When possible, mention the policy title, version, section, "
+                    "and page number supporting the answer. "
                 )
             )
         )
@@ -94,7 +108,8 @@ class GeminiService:
                     function_name=function_name,
                     args=args,
                     db=db,
-                    current_user=current_user
+                    current_user=current_user,
+                    embedding_function=self.generate_embedding
                 )
 
                 print("Function name:", function_name)
@@ -132,6 +147,14 @@ class GeminiService:
                         "they do not have permission to perform that action. "
                         "Do not expose internal implementation details, exception objects, "
                         "or backend status codes unless necessary."
+                        "For every answer based on HR policy retrieval, include a "
+                        "'Source' section at the end of the response. "
+                        "Include the policy title, version number, section heading, "
+                        "and page number from the retrieved results. "
+                        "Never invent or assume source details. "
+                        "If multiple chunks support the answer, cite the relevant sections. "
+                        "If no relevant policy chunks are retrieved, clearly say that "
+                        "the information could not be found in the available HR policies."
                     )
                 )
             )
@@ -143,3 +166,25 @@ class GeminiService:
             return final_response.text or ""
 
         return response.text or ""
+
+    def generate_embedding(
+        self,
+        text: str
+    ) -> list[float]:
+
+        response = self.client.models.embed_content(
+            model=self.embedding_model,
+            contents=text
+        )
+
+        return response.embeddings[0].values
+
+if __name__ == "__main__":
+    service = GeminiService()
+
+    embedding = service.generate_embedding(
+        "Employees are entitled to annual leave according to company policy."
+    )
+
+    print("Embedding length:", len(embedding))
+    print("First 5 values:", embedding[:5]) 

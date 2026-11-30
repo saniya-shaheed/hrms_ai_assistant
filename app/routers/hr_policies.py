@@ -12,6 +12,7 @@ from fastapi import UploadFile, File
 from pathlib import Path
 import shutil
 
+from app.services.gemini_service import GeminiService
 from app.services.hr_policies_service import (
     extract_policy_text,
     split_policy_into_chunks,
@@ -144,9 +145,12 @@ def process_hr_policy_document(
             policy_version_id=policy_version_id
         )
 
+        gemini_service = GeminiService()
+
         stored_chunks = store_policy_chunks(
             db=db,
-            chunks=chunks
+            chunks=chunks,
+            gemini_service = gemini_service
         )
 
         version.source_file_name = file.filename # type: ignore

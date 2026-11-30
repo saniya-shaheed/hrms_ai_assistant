@@ -268,5 +268,39 @@ document_tools = [
         ]
     )
 ]    
+
+hr_policy_tools = [
+    types.Tool(
+        function_declarations=[
+            types.FunctionDeclaration(
+                name="search_hr_policy",
+                description=(
+                    "Search approved or published HR policies using semantic "
+                    "similarity. Use this tool when the user asks about HR "
+                    "policies, rules, eligibility, leave, attendance, overtime, "
+                    "timesheets, documents, or other policy-related questions."
+                ),
+                parameters=types.Schema(
+                    type="OBJECT",
+                    properties={
+                        "query": types.Schema(
+                            type="STRING",
+                            description=(
+                                "The user's policy-related question or search query."
+                            )
+                        ),
+                        "policy_category": types.Schema(
+                            type="STRING",
+                            description=(
+                                "Optional HR policy category to narrow the search."
+                            )
+                        )
+                    },
+                    required=["query"]
+                )
+            )
+        ]
+    )
+]
         
     
