@@ -47,14 +47,70 @@ def get_employee_by_code(db: Session, employee_code: str):
     )
 
 
-def create_employee_record(db: Session, employee_data: dict):
-    employee = Employees(**employee_data)
+# def create_employee_record(db: Session, employee_data: dict):
+#     employee = Employees(**employee_data)
 
+#     try:
+#         db.add(employee)
+#         db.commit()
+#         db.refresh(employee)
+#         return employee
+
+#     except Exception:
+#         db.rollback()
+#         raise
+
+def create_employee_user_with_role(
+    db: Session,
+    employee_data: dict,
+    password: str,
+    role_name: str
+):
     try:
+        # 1. Create employee
+        employee = Employees(**employee_data)
+
         db.add(employee)
+        db.flush()
+
+        # 2. Create user account
+        user = Users(
+            employee_id=employee.employee_id,
+            password_hash=hash_password(password),
+            is_active=True
+        )
+
+        db.add(user)
+        db.flush()
+
+        # 3. Find existing role
+        role = (
+            db.query(Roles)
+            .filter(Roles.role_name == role_name)
+            .first()
+        )
+
+        if not role:
+            raise ValueError(
+                f"Role '{role_name}' not found"
+            )
+
+        # 4. Assign role to user
+        user_role = UserRoles(
+            user_id=user.user_id,
+            role_id=role.role_id
+        )
+
+        db.add(user_role)
+
+        # 5. Commit everything together
         db.commit()
+
+        # Refresh the objects
         db.refresh(employee)
-        return employee
+        db.refresh(user)
+
+        return employee, user, role
 
     except Exception:
         db.rollback()

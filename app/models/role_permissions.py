@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import BigInteger, Column, ForeignKey
 from sqlalchemy.orm import relationship
 from app.database import Base
