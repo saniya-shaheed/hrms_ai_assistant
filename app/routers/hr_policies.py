@@ -5,7 +5,7 @@ from app.database import get_db
 from app.dependencies.authorization import require_permission
 from app.crud.hr_policies import create_hr_policy, get_hr_policy_by_id
 from app.schema.hr_policies import HRPoliciesCreate, HRPoliciesOut
-from app.schema.hr_policy_versions import HRPolicyVersionsOut, HRPolicyVersionsCreate
+from app.schema.hr_policy_versions import HRPolicyVersionStatusUpdate, HRPolicyVersionsOut, HRPolicyVersionsCreate
 from app.crud.hr_policy_versions import create_hr_policy_version
 from app.crud.hr_policy_chunks import get_hr_policy_chunk_by_version
 from fastapi import UploadFile, File
@@ -14,6 +14,7 @@ import shutil
 
 from app.services.gemini_service import GeminiService
 from app.services.hr_policies_service import (
+    change_policy_version_status,
     extract_policy_text,
     split_policy_into_chunks,
     store_policy_chunks
@@ -176,3 +177,18 @@ def process_hr_policy_document(
 
     finally:
         file.file.close()
+
+@hr_policies_router.patch(
+    "/versions/{policy_version_id}/status"
+)
+def change_policy_version_status_endpoint(
+    policy_version_id: int,
+    status_data: HRPolicyVersionStatusUpdate,
+    current_user=Depends(require_permission("policy.process")),
+    db: Session = Depends(get_db)
+):
+    return change_policy_version_status(
+        db=db,
+        policy_version_id=policy_version_id,
+        status=status_data.status
+    )

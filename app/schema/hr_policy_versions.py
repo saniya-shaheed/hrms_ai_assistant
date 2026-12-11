@@ -31,9 +31,17 @@ class HRPolicyVersionsCreate(BaseModel):
     source_reference: str | None = None
     change_summary: str | None = None
 
-class HRPolicyVersionsUpdate(HRPolicyVersionsBase):
-    policy_id : int | None = None
-    version_number : int | None = None
+class HRPolicyVersionsUpdate(BaseModel):
+    version_label: str | None = None
+    effective_from: date | None = None
+    effective_to: date | None = None
+    submitted_at: datetime | None = None
+    source_file_name: str | None = None
+    source_reference: str | None = None
+    change_summary: str | None = None
+
+class HRPolicyVersionStatusUpdate(BaseModel):
+    status: str
 
 class HRPolicyVersionsOut(HRPolicyVersionsBase):
     policy_version_id : int

@@ -1,6 +1,9 @@
 from pathlib import Path
 import re
+
+from fastapi import HTTPException
 from app.crud.hr_policies import search_hr_policy
+from app.crud.hr_policy_versions import update_hr_policy_version_status
 from app.database import Session
 
 from app.models.hr_policy_chunks import HRPolicyChunks
@@ -137,4 +140,53 @@ def search_hr_policy_tool(
         "query": query,
         "results": results
     }
+
+def change_policy_version_status(
+    db: Session,
+    policy_version_id: int,
+    status: str
+):
+    allowed_statuses = ["draft", "published", "expired"]
+
+    if status not in allowed_statuses:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid status. Allowed values are draft and published."
+        )
+
+    if status == "published":
+
+        chunks = (
+            db.query(HRPolicyChunks)
+            .filter(
+                HRPolicyChunks.policy_version_id == policy_version_id
+            )
+            .all()
+        )
+
+        if not chunks:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot publish this policy. PDF processing has not been completed."
+            )
+
+        if any(chunk.embedding is None for chunk in chunks):
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot publish this policy. Some chunks are missing embeddings."
+            )
+    
+    policy_version = update_hr_policy_version_status(
+        db=db,
+        policy_version_id=policy_version_id,
+        status=status
+    )
+
+    if not policy_version:
+        raise HTTPException(
+            status_code=404,
+            detail="Policy version not found."
+        )
+
+    return policy_version
 

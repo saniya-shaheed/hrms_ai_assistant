@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy.orm import Session
 
 from app.models.hr_policy_versions import HRPolicyVersions
@@ -89,4 +91,30 @@ def update_hr_policy_version(
 
     return policy_version
 
+def update_hr_policy_version_status(
+    db: Session,
+    policy_version_id: int,
+    status: str
+):
+    policy_version = (
+        db.query(HRPolicyVersions)
+        .filter(
+            HRPolicyVersions.policy_version_id == policy_version_id
+        )
+        .first()
+    )
 
+    if not policy_version:
+        return None
+
+    policy_version.status = status
+
+    if status == "published":
+        policy_version.published_at = datetime.utcnow()
+    else:
+        policy_version.published_at = None
+
+    db.commit()
+    db.refresh(policy_version)
+
+    return policy_version

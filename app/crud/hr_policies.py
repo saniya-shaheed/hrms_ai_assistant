@@ -105,7 +105,7 @@ def search_hr_policy(
             == HRPolicies.policy_id
         )
         .filter(
-            HRPolicyVersions.status.in_(["approved", "published"]),
+            HRPolicyVersions.status.in_(["published"]),
             HRPolicyChunks.embedding.isnot(None)
         )
     )

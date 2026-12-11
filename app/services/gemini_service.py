@@ -6,7 +6,7 @@ from google.genai import types
 from sqlalchemy.orm import Session
 
 from app.ai.tools.definitions import employee_tools, leave_tools, document_tools, hr_policy_tools
-from app.ai.tool_dispatcher import execute_tool
+from app.ai.tools.tool_dispatcher import execute_tool
 
 load_dotenv()
 
