@@ -1,13 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
-from app.core.dependencies.authorization import get_current_user
+from app.core.dependencies.authorization import oauth2_scheme, get_current_user
 from app.database import get_db
 from app.models.users import Users
 from app.repositories.users import get_user_by_email
-from app.schema.auth import ChangePasswordRequest, LoginRequest, PasswordOperationResponse, TokenResponse
-from app.core.security import verify_password, create_access_token
+from app.schema.auth import ChangePasswordRequest, LoginRequest, LogoutRequest, PasswordOperationResponse, RefreshTokenRequest, RefreshTokenResponse, TokenResponse
+from app.core.security import create_refresh_token, verify_password, create_access_token
 from app.schema.users import CurrentUserResponse
-from app.services.auth_service import get_current_user_details, change_own_password
+from app.services.auth_service import get_current_user_details, change_own_password, logout_user, refresh_access_token_service
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -46,9 +46,12 @@ def login(
         )
 
     access_token = create_access_token(user.user_id) # type: ignore
+    refresh_token = create_refresh_token(user.user_id) # type: ignore
 
     return TokenResponse(
-        access_token=access_token
+        access_token=access_token,
+        refresh_token=refresh_token
+
     )
 
 # --------------------------------------------------
@@ -81,3 +84,48 @@ def change_password(
         current_password=data.current_password,
         new_password=data.new_password
     )
+
+# --------------------------------------------------
+# 4. Refresh current user's account
+# POST /auth/refresh
+# --------------------------------------------------
+
+@router.post(
+    "/refresh",
+    response_model=RefreshTokenResponse
+)
+def refresh_token(
+    data: RefreshTokenRequest,
+    db: Session = Depends(get_db)
+):
+
+    return refresh_access_token_service(
+        db=db,
+        refresh_token=data.refresh_token
+    )
+
+# --------------------------------------------------
+# 5. Logout
+# POST /auth/logout
+# --------------------------------------------------
+
+@router.post(
+    "/logout",
+    status_code=204
+)
+def logout(
+    data: LogoutRequest,
+    response: Response,
+    access_token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user)
+):
+
+    logout_user(
+        db=db,
+        user=current_user,
+        access_token=access_token,
+        refresh_token=data.refresh_token
+    )
+
+    return Response(status_code=204)

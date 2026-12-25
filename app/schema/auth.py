@@ -8,6 +8,7 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token : str
     token_type: str = "bearer"
     
 class ChangePasswordRequest(BaseModel):
@@ -21,3 +22,16 @@ class ResetPasswordRequest(BaseModel):
 
 class PasswordOperationResponse(BaseModel):
     message: str
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(min_length=1)
+
+
+class RefreshTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str = Field(min_length=1)

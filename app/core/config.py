@@ -18,5 +18,12 @@ JWT_ACCESS_TOKEN_EXPIRE_MINUTES = int(
     )
 )
 
+REFRESH_TOKEN_EXPIRE_DAYS = int(
+    os.getenv(
+        "REFRESH_TOKEN_EXPIRE_DAYS",
+        "7"
+    )
+)
+
 if not JWT_SECRET_KEY:
     raise ValueError("JWT_SECRET_KEY is not set")

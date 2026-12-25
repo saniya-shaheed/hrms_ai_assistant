@@ -1,12 +1,17 @@
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.security import decode_token
 from app.database import get_db
+from app.repositories.audit_logs import is_token_revoked
 from app.repositories.users import get_user_by_id, get_user_permissions, get_user_roles
 
 bearer_scheme = HTTPBearer()
+
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="/api/v1/auth/login"
+)
 
 
 def get_current_user(
@@ -16,7 +21,13 @@ def get_current_user(
     token = credentials.credentials
 
     try:
-        payload = decode_access_token(token)
+        payload = decode_token(token)
+
+        if payload.get("type") != "access":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid access token"
+            )
 
         user_id = payload.get("sub")
 
@@ -28,27 +39,37 @@ def get_current_user(
 
         user_id = int(user_id)
 
+        user = get_user_by_id(db, user_id)
+
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found"
+            )
+
+        if not user.is_active: # type: ignore
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User account is inactive"
+            )
+
+        if is_token_revoked(db, payload["jti"]):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has been revoked"
+            )
+
+        return user
+
+    except HTTPException:
+        raise
+
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired authentication token"
+            detail="Invalid authentication credentials"
         )
 
-    user = get_user_by_id(db, user_id)
-
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found"
-        )
-
-    if not user.is_active: # type: ignore
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive"
-        )
-
-    return user
 
 def require_role(required_role: str):
 
