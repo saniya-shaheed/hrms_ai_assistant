@@ -5,10 +5,6 @@ from sqlalchemy.orm import Session
 
 from app.models.hr_policy_versions import HRPolicyVersions
 from app.repositories.hr_policies import get_hr_policy_by_id
-from app.schema.hr_policy_versions import (
-    HRPolicyVersionsUpdate
-)
-
 
 def create_hr_policy_version(
     db: Session,

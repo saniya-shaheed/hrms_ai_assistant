@@ -17,10 +17,6 @@ class UserStatusUpdate(BaseModel):
     is_active: bool
 
 
-class UserPasswordReset(BaseModel):
-    new_password: str = Field(min_length=8)
-
-
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -29,3 +25,14 @@ class UserOut(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+class CurrentUserResponse(BaseModel):
+    user_id: int
+    employee_id: int
+    employee_code: str
+    employee_name: str
+    email: str
+    is_active: bool
+    roles: list[str]
+
+    model_config = ConfigDict(from_attributes=True)

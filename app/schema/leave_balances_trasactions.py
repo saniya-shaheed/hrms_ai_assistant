@@ -7,6 +7,13 @@ from pydantic import (
     field_validator
 )
 
+class LeaveBalancesCreate(BaseModel):
+    employee_id: int
+    leave_type_code: str
+    used_days : int = 0
+    balance_year: int
+
+
 
 class LeaveBalancesOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -23,7 +30,7 @@ class LeaveBalancesOut(BaseModel):
 
 
 class LeaveBalanceAdjustment(BaseModel):
-    days_delta: int = Field(ne=0)
+    days_delta: int = Field(ne=0) # type: ignore
     reason: str = Field(min_length=3, max_length=1000)
 
     @field_validator("reason")

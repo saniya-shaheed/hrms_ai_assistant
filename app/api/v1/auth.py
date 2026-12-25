@@ -32,20 +32,20 @@ def login(
 
     if not verify_password(
         login_data.password,
-        user.password_hash
+        user.password_hash # type: ignore
     ):
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
 
-    if not user.is_active:
+    if not user.is_active: # type: ignore
         raise HTTPException(
             status_code=403,
             detail="User account is inactive"
         )
 
-    access_token = create_access_token(user.user_id)
+    access_token = create_access_token(user.user_id) # type: ignore
 
     return TokenResponse(
         access_token=access_token

@@ -6,8 +6,7 @@ from app.models.hr_policy_chunks import HRPolicyChunks
 from app.models.hr_policy_versions import HRPolicyVersions
 from app.repositories.departments import get_department_by_id
 from app.schema.hr_policies import (
-    HRPoliciesCreate,
-    HRPoliciesUpdate
+    HRPoliciesCreate
 )
 
 
