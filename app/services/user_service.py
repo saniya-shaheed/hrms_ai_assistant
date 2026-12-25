@@ -172,5 +172,5 @@ def update_user_status_service(db: Session, user_id: int, status_data: UserStatu
     except IntegrityError as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Unable to update user status"{e}
+            detail=f"Unable to update user status:{e}"
         )
