@@ -45,3 +45,10 @@ def revoke_token(
     db.flush()
 
     return audit_log
+
+def get_auditlog_records(db: Session):
+    return (
+            db.query(AuditLogs)
+            .order_by(AuditLogs.audit_log_id)
+            .all()
+        )

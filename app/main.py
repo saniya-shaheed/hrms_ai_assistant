@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from sqlalchemy import text
-from app.api.v1 import auth, departments, employees, leave_balances, leave_entitlement_rules, leave_requests, leave_types, permissions, public_holidays, roles
+from app.api.v1 import audit_logs, auth, departments, employees, leave_balances, leave_entitlement_rules, leave_requests, leave_types, permissions, public_holidays, roles
 from app.database import Base, engine
 from sqlalchemy.orm import Session
 from fastapi import Depends
@@ -65,6 +65,7 @@ app.include_router(timesheets.router)
 app.include_router(conversations.router)
 app.include_router(chat.router)
 app.include_router(hr_policies_router)
+app.include_router(audit_logs.router)
 
 
 
