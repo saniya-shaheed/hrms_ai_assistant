@@ -775,7 +775,7 @@ def decide_leave_request_service(
             detail="Decision must be Approved or Rejected"
         )
     
-    # retrieve and lock leave request
+    # retrieve leave request
 
     leave_request = get_leave_request_for_update(
         db,
