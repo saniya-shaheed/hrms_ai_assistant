@@ -1,16 +1,16 @@
 from datetime import date, timedelta
-
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-
+from app.core.dependencies.authorization import require_permission
 from app.core.leave_calender import get_working_days
-from app.crud.employees import get_employee_by_id
-from app.crud.leave_requests import get_employee_leave_requests, get_leave_balance_for_year, get_overlapping_leave_request, get_pending_leave_days
-from app.crud.leave_types import get_leave_type_by_code
-from app.crud.users import get_user_permissions
+from app.repositories.employees import get_employee_by_id
+from app.repositories.leave_requests import get_employee_leave_requests, get_leave_balance_for_year, get_overlapping_leave_request, get_pending_leave_days
+from app.repositories.leave_types import get_leave_type_by_code
 from app.models.leave_requests import LeaveRequests
 from app.models.leave_transactions import LeaveTransactions
+from app.schema.leave_requests import LeaveRequestsCreate
+from app.services.leave_service import create_leave_request_service
 
 
 def get_my_leave_requests(
@@ -41,32 +41,12 @@ def get_my_leave_requests(
             "status": request.status,
             "submitted_at": (
                 request.submitted_at.isoformat()
-                if request.submitted_at
+                if request.submitted_at # type: ignore
                 else None
             )
         }
         for request in leave_requests
     ]
-
-def check_leave_create_permission(
-    db: Session,
-    current_user
-):
-    permissions = get_user_permissions(
-        db,
-        current_user.user_id
-    )
-
-    permission_codes = {
-        permission.permission_code
-        for permission in permissions
-    }
-
-    if "leave.create" not in permission_codes:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to submit a leave request."
-        )
 
 def submit_leave_request(
     db: Session,
@@ -76,27 +56,22 @@ def submit_leave_request(
     end_date: date,
     reason: str | None = None
 ):
+    
     employee_id = current_user.employee_id
 
-    # ------------------------------------------
-    # 1. Validate employee
-    # ------------------------------------------
-
+    # validate employee
     employee = get_employee_by_id(
         db,
         employee_id
     )
 
-    if employee is None or not employee.is_active:
+    if employee is None or not employee.is_active: # type: ignore
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Employee profile is inactive or unavailable"
         )
 
-    # ------------------------------------------
-    # 2. Validate leave type
-    # ------------------------------------------
-
+    # validate leave type
     leave_type = get_leave_type_by_code(
         db,
         leave_type_code
@@ -108,26 +83,20 @@ def submit_leave_request(
             detail="Leave type not found"
         )
 
-    if not leave_type.is_active:
+    if not leave_type.is_active: # type: ignore
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This leave type is inactive"
         )
 
-    # ------------------------------------------
-    # 3. Validate date range
-    # ------------------------------------------
-
+    # validate date range
     if start_date > end_date:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Start date cannot be after end date"
         )
 
-    # ------------------------------------------
-    # 4. Calculate requested days
-    # ------------------------------------------
-
+    # calculate requested days
     calendar_days = (
         end_date - start_date
     ).days + 1
@@ -144,14 +113,11 @@ def submit_leave_request(
             detail="The selected period contains no working days"
         )
 
-    # ------------------------------------------
-    # 5. Validate notice period
-    # ------------------------------------------
-
+    # validate notice period
     earliest_allowed_date = (
         date.today()
         + timedelta(
-            days=leave_type.min_notice_calender_days
+            days=leave_type.min_notice_calender_days # type: ignore
         )
     )
 
@@ -164,14 +130,11 @@ def submit_leave_request(
             )
         )
 
-    # ------------------------------------------
-    # 6. Validate maximum consecutive days
-    # ------------------------------------------
-
+    # validate maximum consecutive days
     if (
         leave_type.max_consecutive_days is not None
         and calendar_days > leave_type.max_consecutive_days
-    ):
+    ): # type: ignore
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
@@ -180,10 +143,7 @@ def submit_leave_request(
             )
         )
 
-    # ------------------------------------------
-    # 7. Check overlapping requests
-    # ------------------------------------------
-
+    # check overlapping requests
     overlapping_request = get_overlapping_leave_request(
         db,
         employee_id,
@@ -200,13 +160,10 @@ def submit_leave_request(
             )
         )
 
-    # ------------------------------------------
-    # 8. Validate leave balance
-    # ------------------------------------------
-
+    # validate leave balance
     balances_to_update = []
 
-    if leave_type.is_paid:
+    if leave_type.is_paid: # type: ignore
 
         first_year = start_date.year
         last_year = end_date.year
@@ -260,7 +217,7 @@ def submit_leave_request(
                 - pending_days
             )
 
-            if days_for_year > available_days:
+            if days_for_year > available_days: # type: ignore
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
@@ -274,19 +231,13 @@ def submit_leave_request(
                 (balance, days_for_year)
             )
 
-    # ------------------------------------------
-    # 9. Determine initial status
-    # ------------------------------------------
-
-    if leave_type.requires_approval:
+    # determine initial status
+    if leave_type.requires_approval: # type: ignore
         initial_status = "Pending"
     else:
         initial_status = "Approved"
 
-    # ------------------------------------------
-    # 10. Create leave request
-    # ------------------------------------------
-
+    # create leave request
     new_request = LeaveRequests(
         employee_id=employee_id,
         leave_type_code=leave_type_code,
@@ -304,14 +255,10 @@ def submit_leave_request(
         # Generate leave_request_id
         db.flush()
 
-        # --------------------------------------
-        # 11. Process automatic approval
-        # --------------------------------------
-
         if (
-            not leave_type.requires_approval
+            not leave_type.requires_approval # type: ignore
             and leave_type.is_paid
-        ):
+        ): # type: ignore
 
             for balance, days_for_year in balances_to_update:
 
@@ -331,10 +278,6 @@ def submit_leave_request(
                 )
 
                 db.add(transaction)
-
-        # --------------------------------------
-        # 12. Commit everything together
-        # --------------------------------------
 
         db.commit()
 
@@ -365,10 +308,7 @@ def submit_leave_request_from_ai(
     end_date: str,
     reason: str | None = None
 ):
-    check_leave_create_permission(
-        db=db,
-        current_user=current_user
-    )
+    require_permission("leave.create")(db=db, current_user=current_user)
     try:
         parsed_start_date = date.fromisoformat(start_date)
         parsed_end_date = date.fromisoformat(end_date)
@@ -379,14 +319,17 @@ def submit_leave_request_from_ai(
             detail="Dates must be provided in YYYY-MM-DD format."
         )
 
-    new_request = submit_leave_request(
-        db=db,
-        current_user=current_user,
-        leave_type_code=leave_type_code,
-        start_date=parsed_start_date,
+    request_data = LeaveRequestsCreate(
+        leave_type_code= leave_type_code,
+        start_date= parsed_start_date,
         end_date=parsed_end_date,
         reason=reason
     )
+
+    new_request = create_leave_request_service(
+        db=db, 
+        current_user=current_user, 
+        request_data=request_data)
 
     return {
         "success": True,
@@ -400,7 +343,7 @@ def submit_leave_request_from_ai(
         "status": new_request.status,
         "submitted_at": (
             new_request.submitted_at.isoformat()
-            if new_request.submitted_at
+            if new_request.submitted_at # type: ignore
             else None
         )
     }

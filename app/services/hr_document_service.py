@@ -1,38 +1,15 @@
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.core.dependencies.authorization import require_permission
+from app.models.users import Users
+from app.repositories.employees import get_employee_by_id
+from app.repositories.hr_document_requests import create_document_request_with_history, get_employee_document_requests, get_document_request_by_id , update_document_request_with_history
+from app.repositories.hr_document_types import get_document_type_by_code
+from app.repositories.users import get_user_permissions
+from app.schema.hr_document_requests import HRDocumentRequestUpdate
 
-from app.crud.employees import get_employee_by_id
-from app.crud.hr_document_requests import create_document_request_with_history, get_employee_document_requests, get_document_request_by_id , update_document_request_with_history
-from app.crud.hr_document_types import get_document_type_by_code
-from app.crud.users import get_user_permissions
-from app.schema.hr_document_requests import HRDocumentRequestCreate
-
-
-def check_document_request_permission(
-    db: Session,
-    current_user
-):
-    permissions = get_user_permissions(
-        db,
-        current_user.user_id
-    )
-
-    permission_codes = {
-        permission.permission_code
-        for permission in permissions
-    }
-
-    if "document.request" not in permission_codes:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to submit a document request."
-        )
-
-    print("got permission for doc request")
-    return True
-
-def create_document_request(
+def create_document_request_service(
     db: Session,
     current_user,
     document_type_code: str,
@@ -44,7 +21,7 @@ def create_document_request(
             employee_id
         )
     
-    if employee is None or not employee.is_active:
+    if employee is None or not employee.is_active: # type: ignore
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Employee profile is inactive or unavailable"
@@ -62,14 +39,14 @@ def create_document_request(
             detail="Document type not found"
         )
     
-    if not document_type.is_active:
+    if not document_type.is_active: # type: ignore
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This document type is inactive"
         )
     
     # Determine initial status.
-    if document_type.requires_hr_approval:
+    if document_type.requires_hr_approval: # type: ignore
         initial_status = "Pending"
         history_comments = "Document request submitted; HR approval required."
     else:
@@ -107,12 +84,9 @@ def create_document_request_from_ai(
     document_type_code: str,
     purpose: str | None = None
 ):
-    check_document_request_permission(
-        db=db,
-        current_user=current_user
-    )
+    require_permission("document.create")
 
-    new_request = create_document_request(
+    new_request = create_document_request_service(
         db=db,
         current_user=current_user,
         document_type_code=document_type_code,
@@ -128,7 +102,7 @@ def create_document_request_from_ai(
         "status": new_request.status,
         "submitted_at": (
             new_request.requested_at.isoformat()
-            if new_request.requested_at
+            if new_request.requested_at # type: ignore
             else None
         )
     }
@@ -182,12 +156,12 @@ def get_my_document_requests_tool(
                     "status": request.status,
                     "requested_at": (
                         request.requested_at.isoformat()
-                        if request.requested_at
+                        if request.requested_at # type: ignore
                         else None
                     ),
                     "processed_at": (
                         request.processed_at.isoformat()
-                        if request.processed_at
+                        if request.processed_at # type: ignore
                         else None
                     )
                 }
@@ -210,6 +184,7 @@ def get_document_request_details_service(
     current_user,
     db: Session
 ):
+
     request = get_document_request_by_id(
         db=db,
         document_request_id=document_request_id
@@ -222,11 +197,11 @@ def get_document_request_details_service(
         )
 
     # Employee can view their own request.
-    if current_user.employee_id == request.employee_id:
+    if current_user.employee_id == request.employee_id: # type: ignore
         return request
 
-    # HR users with document.process permission
-    # can view authorized requests.
+    # # HR users with document.process permission
+    # # can view authorized requests.
     permissions = get_user_permissions(
         db,
         current_user.user_id
@@ -244,6 +219,80 @@ def get_document_request_details_service(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="You do not have permission to view this document request"
     )
+
+def update_document_request_service(db: Session, request_id: int, current_user: Users, update_data: HRDocumentRequestUpdate):
+    try:
+
+        request = get_document_request_by_id(
+            db,
+            request_id
+        )
+    
+        if request is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Document request not found"
+            )
+    
+        if current_user.employee_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Processing user is not linked to an employee"
+            )
+    
+        processor = get_employee_by_id(
+            db,
+            current_user.employee_id # type: ignore
+        )
+    
+        if processor is None or not processor.is_active: # type: ignore
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="HR processor employee profile is inactive or unavailable"
+            )
+    
+        # Allowed status transitions.
+        allowed_transitions = {
+            "Pending": {"Processing", "Rejected"},
+            "Processing": {"Processing", "Completed", "Rejected"},
+            "Completed": set(),
+            "Rejected": set()
+        }
+    
+        new_status = update_data.status
+    
+        allowed_statuses = allowed_transitions.get(
+            request.status, # type: ignore
+            set()
+        ) # type: ignore
+    
+        if new_status not in allowed_statuses:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Cannot change document request status "
+                    f"from {request.status} to {new_status}"
+                )
+            )
+    
+        update_values = update_data.model_dump(
+            exclude_unset=True
+        )
+
+        return update_document_request_with_history(
+            db,
+            request,
+            update_values,
+            current_user.user_id, # type: ignore
+            current_user.employee_id # type: ignore
+        )
+    
+    except IntegrityError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Document request processing conflicts with existing records: {e}"
+        )
+
 
 def get_document_request_status_tool(
     db: Session,
@@ -265,12 +314,12 @@ def get_document_request_status_tool(
             "purpose": request.purpose,
             "requested_at": (
                 request.requested_at.isoformat()
-                if request.requested_at
+                if request.requested_at # type: ignore
                 else None
             ),
             "processed_at": (
                 request.processed_at.isoformat()
-                if request.processed_at
+                if request.processed_at # type: ignore
                 else None
             ),
             "remarks": request.remarks,
@@ -294,31 +343,6 @@ def get_document_request_status_tool(
             "message": "Unable to retrieve the document request."
         }
 
-def check_document_process_permission(
-    db: Session,
-    current_user
-):
-    permissions = get_user_permissions(
-        db,
-        current_user.user_id
-    )
-
-    permission_codes = {
-        permission.permission_code
-        for permission in permissions
-    }
-
-    print("User permissions:", permission_codes)
-
-    if "document.process" not in permission_codes:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to process document requests."
-        )
-
-    print("got permission for document processing")
-    return True
-
 def process_document_request_from_ai(
     db: Session,
     current_user,
@@ -327,120 +351,22 @@ def process_document_request_from_ai(
     remarks: str | None = None,
     document_reference: str | None = None
 ):
-    # --------------------------------------------------
-    # 1. Check permission
-    # --------------------------------------------------
-    print("========== PROCESS DOCUMENT REQUEST ==========")
-    print("current_user.user_id:", current_user.user_id)
-    print("current_user.employee_id:", current_user.employee_id)
-    print("request_id:", request_id)
-    print("new_status:", new_status)
-    print("remarks:", remarks)
-    print("document_reference:", document_reference)
     
-    check_document_process_permission(
-        db=db,
-        current_user=current_user
+    require_permission("document.process")
+
+    update_data = HRDocumentRequestUpdate(
+        status=new_status, # type: ignore
+        remarks=remarks,
+        document_reference=document_reference
     )
 
-    # --------------------------------------------------
-    # 2. Get document request
-    # --------------------------------------------------
-    request = get_document_request_by_id(
-        db,
-        request_id
-    )
-
-    print("Document request found:", request is not None)
-
-    if request:
-        print("Current request status:", request.status)
-        print("Employee ID:", request.employee_id)
-        print("Document type:", request.document_type_code)
-
-    if request is None:
-        return {
-            "success": False,
-            "message": "Document request not found."
-        }
-
-    # --------------------------------------------------
-    # 3. Check processor employee profile
-    # --------------------------------------------------
-    if current_user.employee_id is None:
-        return {
-            "success": False,
-            "message": "Processing user is not linked to an employee."
-        }
-
-    processor = get_employee_by_id(
-        db,
-        current_user.employee_id
-    )
-
-    if processor is None or not processor.is_active:
-        return {
-            "success": False,
-            "message": (
-                "HR processor employee profile is inactive or unavailable."
-            )
-        }
-
-    # --------------------------------------------------
-    # 4. Validate status transition
-    # --------------------------------------------------
-    allowed_transitions = {
-        "Pending": {
-            "Processing",
-            "Rejected"
-        },
-        "Processing": {
-            "Processing",
-            "Completed",
-            "Rejected"
-        },
-        "Completed": set(),
-        "Rejected": set()
-    }
-
-    allowed_statuses = allowed_transitions.get(
-        request.status,
-        set()
-    )
-
-    if new_status not in allowed_statuses:
-        return {
-            "success": False,
-            "message": (
-                f"Cannot change document request status "
-                f"from {request.status} to {new_status}."
-            )
-        }
-    print("Requested new status:", new_status)
-    print("Allowed statuses:", allowed_statuses)
-    # --------------------------------------------------
-    # 5. Prepare update data
-    # --------------------------------------------------
-    update_data = {
-        "status": new_status
-    }
-
-    if remarks is not None:
-        update_data["remarks"] = remarks
-
-    if document_reference is not None:
-        update_data["document_reference"] = document_reference
-
-    # --------------------------------------------------
-    # 6. Update request + history
-    # --------------------------------------------------
+    # update request and history
     try:
-        updated_request = update_document_request_with_history(
+        updated_request = update_document_request_service(
             db=db,
-            request=request,
-            update_data=update_data,
-            actor_user_id=current_user.user_id,
-            actor_employee_id=current_user.employee_id
+            request_id=request_id,
+            current_user=current_user,
+            update_data=update_data
         )
 
         return {
@@ -453,7 +379,7 @@ def process_document_request_from_ai(
             "document_reference": updated_request.document_reference,
             "processed_at": (
                 updated_request.processed_at.isoformat()
-                if updated_request.processed_at
+                if updated_request.processed_at # type: ignore
                 else None
             )
         }

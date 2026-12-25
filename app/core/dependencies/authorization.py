@@ -1,0 +1,99 @@
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.core.security import decode_access_token
+from app.database import get_db
+from app.repositories.users import get_user_by_id, get_user_permissions, get_user_roles
+
+bearer_scheme = HTTPBearer()
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db)
+):
+    token = credentials.credentials
+
+    try:
+        payload = decode_access_token(token)
+
+        user_id = payload.get("sub")
+
+        if user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authentication token"
+            )
+
+        user_id = int(user_id)
+
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication token"
+        )
+
+    user = get_user_by_id(db, user_id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found"
+        )
+
+    if not user.is_active: # type: ignore
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is inactive"
+        )
+
+    return user
+
+def require_role(required_role: str):
+
+    def role_checker(
+        current_user = Depends(get_current_user),
+        db: Session = Depends(get_db)
+    ):
+        roles = get_user_roles(db, current_user.user_id)
+
+        role_names = [role.role_name for role in roles]
+
+        if required_role not in role_names:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access denied. Required role: {required_role}"
+            )
+
+        return current_user
+
+    return role_checker
+
+def require_permission(required_permission: str | set[str]):
+    required_perms = (
+        {required_permission}
+        if isinstance(required_permission, str)
+        else required_permission
+    )
+
+    def permission_checker(
+        current_user = Depends(get_current_user),
+        db: Session = Depends(get_db)
+    ):
+        permissions = get_user_permissions(db, current_user.user_id)
+
+        permission_codes = [
+            permission.permission_code
+            for permission in permissions
+        ]
+
+        if required_perms.isdisjoint(permission_codes):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access denied. Required one of: {', '.join(required_perms)}"
+            )
+
+        return current_user
+
+    return permission_checker

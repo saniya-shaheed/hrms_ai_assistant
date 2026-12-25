@@ -1,19 +1,18 @@
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from sqlalchemy import text
+from app.api.v1 import auth, departments, employees, leave_balances, leave_entitlement_rules, leave_requests, leave_types, permissions, public_holidays, roles
 from app.database import Base, engine
 from sqlalchemy.orm import Session
 from fastapi import Depends
 from app.database import get_db
 from app import models
-from app.routers import auth, employees, departments, users, leave_types, leave_entitlement_rules, leave_balances, leave_requests, public_holidays
-from app.routers.roles import roles_router, permissions_router, user_roles_router
-from app.routers.leave_approvals import pending_router, decision_router
-from app.routers.hr_documents import document_types_router, document_requests_router
-from app.routers import timesheets
-from app.routers import conversations
-from app.routers import chat
-from app.routers.hr_policies import hr_policies_router
+from app.api.v1 import users
+from app.api.v1.leave_approvals import pending_router, decision_router
+from app.api.v1.hr_documents import document_types_router, document_requests_router
+from app.api.v1 import timesheets
+from app.api.v1 import conversations
+from app.api.v1 import chat
+from app.api.v1.hr_policies import hr_policies_router
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI() 
@@ -48,22 +47,21 @@ def database_check(db: Session = Depends(get_db)):
 
 
 app.include_router(auth.router)
-# app.include_router(employees.router)
-# app.include_router(departments.router)
-# app.include_router(roles_router)
-# app.include_router(permissions_router)
-# app.include_router(user_roles_router)
-# app.include_router(users.router)
-# app.include_router(leave_types.router)
-# app.include_router(leave_entitlement_rules.router)
-# app.include_router(leave_balances.router)
-# app.include_router(leave_requests.router)
+app.include_router(employees.router)
+app.include_router(departments.router)
+app.include_router(roles.router)
+app.include_router(permissions.router)
+app.include_router(users.router)
+app.include_router(leave_types.router)
+app.include_router(leave_entitlement_rules.router)
+app.include_router(leave_balances.router)
+app.include_router(leave_requests.router)
 app.include_router(pending_router)
 app.include_router(decision_router)
-# app.include_router(public_holidays.router)
-# app.include_router(document_types_router)
-# app.include_router(document_requests_router)
-# app.include_router(timesheets.router)
+app.include_router(public_holidays.router)
+app.include_router(document_types_router)
+app.include_router(document_requests_router)
+app.include_router(timesheets.router)
 app.include_router(conversations.router)
 app.include_router(chat.router)
 app.include_router(hr_policies_router)

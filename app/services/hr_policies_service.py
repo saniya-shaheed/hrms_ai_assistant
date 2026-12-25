@@ -1,16 +1,13 @@
-from pathlib import Path
 import re
 
 from fastapi import HTTPException
-from app.crud.hr_policies import search_hr_policy
-from app.crud.hr_policy_versions import update_hr_policy_version_status
+from app.repositories.hr_policies import search_hr_policy
+from app.repositories.hr_policy_chunks import get_hr_policy_chunk_by_version
+from app.repositories.hr_policy_versions import update_hr_policy_version_status
 from app.database import Session
 
 from app.models.hr_policy_chunks import HRPolicyChunks
-
 from pypdf import PdfReader
-
-
 
 def extract_policy_text(file_path: str):
     reader = PdfReader(file_path)
@@ -144,25 +141,20 @@ def search_hr_policy_tool(
 def change_policy_version_status(
     db: Session,
     policy_version_id: int,
-    status: str
+    status: str,
+    approved_by_user_id: int
 ):
     allowed_statuses = ["draft", "published", "expired"]
 
     if status not in allowed_statuses:
         raise HTTPException(
             status_code=400,
-            detail="Invalid status. Allowed values are draft and published."
+            detail="Invalid status. Allowed values are draft, published and expired."
         )
 
     if status == "published":
 
-        chunks = (
-            db.query(HRPolicyChunks)
-            .filter(
-                HRPolicyChunks.policy_version_id == policy_version_id
-            )
-            .all()
-        )
+        chunks = get_hr_policy_chunk_by_version(db, policy_version_id)
 
         if not chunks:
             raise HTTPException(
@@ -179,7 +171,8 @@ def change_policy_version_status(
     policy_version = update_hr_policy_version_status(
         db=db,
         policy_version_id=policy_version_id,
-        status=status
+        status=status,
+        approved_by_user_id=approved_by_user_id
     )
 
     if not policy_version:
