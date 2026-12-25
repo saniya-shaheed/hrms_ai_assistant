@@ -391,7 +391,8 @@ def create_leave_balance_service(db: Session, balance_data: LeaveBalancesOut):
                 detail="Leave type not found"
             )
 
-        entitlement_days = get_entitlement_days_by_leave_type(db, balance_data.leave_type_code)
+        entitlement_days_data = get_entitlement_days_by_leave_type(db, balance_data.leave_type_code)
+        entitlement_days = entitlement_days_data.entitlement_days # type: ignore
 
         return create_leave_balance_record(db, balance_data, entitlement_days) # type: ignore
     except IntegrityError as e:
