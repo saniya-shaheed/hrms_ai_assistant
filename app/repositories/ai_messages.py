@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.models.ai_conversations import AIConversations
 from app.models.ai_messages import AIMessages
 
 def create_message(
@@ -21,6 +22,12 @@ def create_message(
     )
 
     db.add(message)
+    db.flush()
+
+    db.query(AIConversations).filter(AIConversations.conversation_id== conversation_id).update(
+        {"last_message_at": message.created_at,
+         "ended_at": message.created_at}
+    )
     db.commit()
     db.refresh(message)
 

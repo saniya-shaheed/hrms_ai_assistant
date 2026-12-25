@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.models.ai_conversations import AIConversations
+from app.models.ai_messages import AIMessages
 
 
 def create_conversation(

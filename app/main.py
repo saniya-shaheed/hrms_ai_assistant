@@ -17,7 +17,7 @@ from app.api.v1.hr_policies import hr_policies_router
 Base.metadata.create_all(bind=engine)
 app = FastAPI() 
 
-@app.get("/")
+@app.get("/health")
 def home():
 
     return {
