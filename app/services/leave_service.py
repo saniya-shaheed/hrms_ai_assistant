@@ -419,6 +419,7 @@ def update_leave_balance_service(db: Session, balance_id: int, adjustment_data: 
             updated_balance, transaction = adjust_leave_balance(
                 db=db,
                 balance=balance,
+                transaction_type="MANUAL_ADJUSTMENT",
                 days_delta=adjustment_data.days_delta,
                 reason=adjustment_data.reason,
                 actor_user_id=current_user.user_id # type: ignore
@@ -639,7 +640,7 @@ def create_leave_request_service(db: Session, current_user: Users, request_data:
             for balance, days_for_year in balances_to_update:
 
                 balance.used_days += days_for_year
-                adjust_leave_balance(db, balance, new_request.leave_request_id, "ADJUSTMENT", days_for_year, "Auto approved", current_user.user_id ) # type: ignore
+                adjust_leave_balance(db, balance, "ADJUSTMENT", days_for_year, "Auto approved", current_user.user_id, new_request.leave_request_id ) # type: ignore
 
             create_leave_approval_record(db=db, leave_request_id=new_request.leave_request_id, approver_id=current_user.employee_id, decision="Approved", remarks="Auto Approved") # type: ignore
     

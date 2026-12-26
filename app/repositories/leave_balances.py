@@ -62,11 +62,11 @@ def get_balance_by_id(
 def adjust_leave_balance(
     db: Session,
     balance: LeaveBalances,
-    leave_request_id: int,
     transaction_type: str,
     days_delta: int,
     reason: str,
-    actor_user_id: int
+    actor_user_id: int,
+    leave_request_id: int | None = None
 ):
     new_entitlement = balance.entitlement_days + days_delta
 
@@ -91,6 +91,9 @@ def adjust_leave_balance(
         notes=reason,
         actor_user_id=actor_user_id
     )
+
+    if transaction_type == "MANUAL_ADJUSTMENT":
+        balance.used_days = balance.used_days + days_delta
 
     try:
         db.add(transaction)
