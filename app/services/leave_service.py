@@ -392,6 +392,12 @@ def create_leave_balance_service(db: Session, balance_data: LeaveBalancesOut):
             )
 
         entitlement_days_data = get_entitlement_days_by_leave_type(db, balance_data.leave_type_code)
+        if not entitlement_days_data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Entitlement for requested leave not found"
+            )
+
         entitlement_days = entitlement_days_data.entitlement_days # type: ignore
 
         return create_leave_balance_record(db, balance_data, entitlement_days) # type: ignore
@@ -879,7 +885,7 @@ def decide_leave_request_service(
 
                 print(f"Days delta: {days_for_year}")
 
-                adjust_leave_balance(db, balance, leave_request.leave_request_id, "LEAVE_USED", days_for_year, "Approved manually", current_user.user_id) # type: ignore
+                adjust_leave_balance(db, balance, "LEAVE_USED", days_for_year, "Approved manually", current_user.user_id, leave_request.leave_request_id) # type: ignore
 
         # UPDATE REQUEST STATUS
 
