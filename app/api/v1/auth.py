@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from app.core.dependencies.authorization import oauth2_scheme, get_current_user
+from app.core.dependencies.authorization import bearer_scheme, get_current_user
 from app.database import get_db
 from app.models.users import Users
 from app.repositories.users import get_user_by_email
@@ -116,7 +117,7 @@ def refresh_token(
 def logout(
     data: LogoutRequest,
     response: Response,
-    access_token: str = Depends(oauth2_scheme),
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user)
 ):
@@ -124,7 +125,7 @@ def logout(
     logout_user(
         db=db,
         user=current_user,
-        access_token=access_token,
+        access_token=credentials.credentials,
         refresh_token=data.refresh_token
     )
 

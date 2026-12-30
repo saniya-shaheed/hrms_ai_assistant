@@ -8,7 +8,7 @@ load_dotenv()
 
 DATABASE_URL = os.getenv("HRMS_DATABASE_URL")
 
-engine = create_engine(DATABASE_URL, echo=True) 
+engine = create_engine(DATABASE_URL, echo=True)  # type: ignore
 SessionLocal = sessionmaker(autoflush=False, autocommit=False, bind=engine)
 
 Base = declarative_base() 

@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 import secrets
 
 from argon2 import PasswordHasher
@@ -52,7 +51,7 @@ def create_access_token(user_id: int) -> str:
 def create_refresh_token(user_id: int):
 
     refresh_expire = datetime.now(timezone.utc) + timedelta(
-        minutes=REFRESH_TOKEN_EXPIRE_DAYS
+        days=REFRESH_TOKEN_EXPIRE_DAYS
     )
 
     payload = {
