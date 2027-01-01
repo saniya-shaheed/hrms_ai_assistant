@@ -19,5 +19,4 @@ class AIMessages(Base):
     created_at = Column(DateTime, default=func.now())
 
     conversation = relationship("AIConversations", back_populates="messages")
-    tool_executions = relationship("AIToolExecutions", back_populates="message")
     

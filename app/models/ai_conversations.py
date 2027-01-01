@@ -20,7 +20,6 @@ class AIConversations(Base):
 
     user = relationship("Users", back_populates="ai_conversations")
     messages = relationship("AIMessages", back_populates="conversation")
-    tool_executions = relationship("AIToolExecutions", back_populates="conversation")
     
 
     

@@ -30,7 +30,6 @@ from app.models.timesheet_approvals import TimesheetApprovals
 # AI Assistant & Conversation
 from app.models.ai_conversations import AIConversations
 from app.models.ai_messages import AIMessages
-from app.models.ai_tool_executions import AIToolExecutions  
 
 # HR Policies Knowledge Base
 from app.models.hr_policies import HRPolicies 
