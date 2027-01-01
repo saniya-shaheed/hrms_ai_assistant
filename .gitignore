@@ -2,3 +2,9 @@
 __pycache__/
 *.py[cod]
 .env
+
+uploads/*
+!uploads/.gitkeep
+app/test_gemini.py
+app/sample_hr_policy.txt
+app/*.pdf
